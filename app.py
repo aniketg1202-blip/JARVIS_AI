@@ -2,18 +2,18 @@ import streamlit as st
 from streamlit_mic_recorder import speech_to_text
 from ai import ask_ai
 import html
-import threading
-import pyttsx3
+import json
 
 
 # ============================================================
-# PAGE
+# PAGE CONFIG
 # ============================================================
 
 st.set_page_config(
     page_title="JARVIS",
     page_icon="◉",
     layout="centered",
+    initial_sidebar_state="collapsed",
 )
 
 
@@ -30,53 +30,8 @@ if "mic_key" not in st.session_state:
 if "listening" not in st.session_state:
     st.session_state.listening = False
 
-
-# ============================================================
-# JARVIS VOICE
-# ============================================================
-
-def speak(text):
-    """
-    Windows text-to-speech.
-    Runs separately so Streamlit UI does not freeze.
-    """
-
-    def voice():
-
-        try:
-            engine = pyttsx3.init()
-
-            # JARVIS-style voice settings
-            engine.setProperty("rate", 165)
-            engine.setProperty("volume", 1.0)
-
-            voices = engine.getProperty("voices")
-
-            # Prefer an English voice
-            selected_voice = None
-
-            for voice in voices:
-                name = voice.name.lower()
-                lang = str(voice.languages).lower()
-
-                if "english" in name or "en_" in lang or "en-" in lang:
-                    selected_voice = voice.id
-                    break
-
-            if selected_voice:
-                engine.setProperty("voice", selected_voice)
-
-            engine.say(text)
-            engine.runAndWait()
-            engine.stop()
-
-        except Exception as e:
-            print("VOICE ERROR:", e)
-
-    threading.Thread(
-        target=voice,
-        daemon=True
-    ).start()
+if "last_answer" not in st.session_state:
+    st.session_state.last_answer = None
 
 
 # ============================================================
@@ -87,9 +42,9 @@ st.markdown(
     """
 <style>
 
-/* ============================
-   HIDE STREAMLIT
-============================ */
+/* =========================================================
+   STREAMLIT CLEANUP
+========================================================= */
 
 #MainMenu {
     visibility: hidden;
@@ -104,7 +59,6 @@ footer {
 }
 
 .stApp {
-
     background:
         radial-gradient(
             circle at 50% 42%,
@@ -117,54 +71,38 @@ footer {
     min-height: 100vh;
 }
 
-
-/* ============================
-   CONTAINER
-============================ */
-
 .block-container {
-
     max-width: 760px;
-
     padding-top: 15px;
     padding-bottom: 40px;
 }
 
 
-/* ============================
+/* =========================================================
    TOP BAR
-============================ */
+========================================================= */
 
 .topbar {
-
     width: 100%;
-
     display: flex;
-
     justify-content: space-between;
-
     align-items: center;
 
     color: #63e9ff;
 
     font-size: 9px;
-
     letter-spacing: 3px;
 
     margin-bottom: 20px;
 }
 
 .online {
-
     display: flex;
-
     align-items: center;
-
     gap: 7px;
 }
 
 .dot {
-
     width: 7px;
     height: 7px;
 
@@ -180,7 +118,6 @@ footer {
 }
 
 @keyframes onlinePulse {
-
     0%, 100% {
         opacity: 1;
     }
@@ -191,18 +128,16 @@ footer {
 }
 
 
-/* ============================
+/* =========================================================
    LOGO
-============================ */
+========================================================= */
 
 .logo {
-
     text-align: center;
 
     color: #eaffff;
 
     font-size: 52px;
-
     font-weight: 300;
 
     letter-spacing: 14px;
@@ -216,7 +151,6 @@ footer {
 }
 
 .subtitle {
-
     text-align: center;
 
     color: #4edff8;
@@ -229,23 +163,19 @@ footer {
 }
 
 
-/* ============================
+/* =========================================================
    REACTOR
-============================ */
+========================================================= */
 
 .reactor-space {
-
     height: 360px;
 
     display: flex;
-
     align-items: center;
-
     justify-content: center;
 }
 
 .reactor {
-
     position: relative;
 
     width: 190px;
@@ -254,9 +184,7 @@ footer {
     border-radius: 50%;
 
     display: flex;
-
     align-items: center;
-
     justify-content: center;
 
     border: 1px solid rgba(70,225,255,.8);
@@ -270,7 +198,6 @@ footer {
 }
 
 .reactor::before {
-
     content: "";
 
     position: absolute;
@@ -289,7 +216,6 @@ footer {
 }
 
 .reactor::after {
-
     content: "";
 
     position: absolute;
@@ -308,7 +234,6 @@ footer {
 }
 
 .core {
-
     width: 48px;
     height: 48px;
 
@@ -328,12 +253,11 @@ footer {
 }
 
 
-/* ============================
-   ANIMATION
-============================ */
+/* =========================================================
+   ANIMATIONS
+========================================================= */
 
 @keyframes reactorPulse {
-
     0%, 100% {
         transform: scale(1);
     }
@@ -344,7 +268,6 @@ footer {
 }
 
 @keyframes corePulse {
-
     0%, 100% {
         transform: scale(.88);
     }
@@ -355,7 +278,6 @@ footer {
 }
 
 @keyframes rotate {
-
     from {
         transform: rotate(0deg);
     }
@@ -366,7 +288,6 @@ footer {
 }
 
 @keyframes rotateReverse {
-
     from {
         transform: rotate(360deg);
     }
@@ -377,12 +298,11 @@ footer {
 }
 
 
-/* ============================
+/* =========================================================
    STATUS
-============================ */
+========================================================= */
 
 .status {
-
     text-align: center;
 
     color: #67eaff;
@@ -392,7 +312,6 @@ footer {
     letter-spacing: 5px;
 
     margin-top: -10px;
-
     margin-bottom: 22px;
 
     text-shadow:
@@ -400,12 +319,11 @@ footer {
 }
 
 
-/* ============================
+/* =========================================================
    ASK BUTTON
-============================ */
+========================================================= */
 
 div.stButton > button {
-
     width: 100%;
 
     height: 56px;
@@ -437,7 +355,6 @@ div.stButton > button {
 }
 
 div.stButton > button:hover {
-
     border-color: #8af4ff;
 
     box-shadow:
@@ -448,22 +365,20 @@ div.stButton > button:hover {
 }
 
 
-/* ============================
-   MICROPHONE
-============================ */
+/* =========================================================
+   MICROPHONE COMPONENT
+========================================================= */
 
 div[data-testid="stAudioInput"] {
-
     margin-top: 15px;
 }
 
 
-/* ============================
+/* =========================================================
    CHAT
-============================ */
+========================================================= */
 
 .message {
-
     margin-top: 15px;
 
     padding: 15px 18px;
@@ -479,7 +394,6 @@ div[data-testid="stAudioInput"] {
 }
 
 .message-label {
-
     color: #48def5;
 
     font-size: 8px;
@@ -490,7 +404,6 @@ div[data-testid="stAudioInput"] {
 }
 
 .message-text {
-
     color: #e2fbff;
 
     font-size: 14px;
@@ -499,12 +412,28 @@ div[data-testid="stAudioInput"] {
 }
 
 
-/* ============================
+/* =========================================================
+   VOICE BUTTON CONTAINER
+========================================================= */
+
+.voice-title {
+    text-align: center;
+
+    color: #3edff9;
+
+    font-size: 8px;
+
+    letter-spacing: 3px;
+
+    margin-top: 10px;
+}
+
+
+/* =========================================================
    FOOTER
-============================ */
+========================================================= */
 
 .footer {
-
     text-align: center;
 
     color: #155468;
@@ -517,39 +446,32 @@ div[data-testid="stAudioInput"] {
 }
 
 
-/* ============================
+/* =========================================================
    MOBILE
-============================ */
+========================================================= */
 
 @media (max-width: 600px) {
 
     .logo {
-
         font-size: 38px;
-
         letter-spacing: 9px;
     }
 
     .subtitle {
-
         font-size: 7px;
-
         letter-spacing: 4px;
     }
 
     .reactor-space {
-
         height: 300px;
     }
 
     .reactor {
-
         width: 160px;
         height: 160px;
     }
 
     .reactor::after {
-
         width: 195px;
         height: 195px;
     }
@@ -562,6 +484,199 @@ div[data-testid="stAudioInput"] {
 
 
 # ============================================================
+# BROWSER JARVIS VOICE
+# ============================================================
+
+def jarvis_voice(text):
+
+    js_text = json.dumps(str(text))
+
+    st.components.v1.html(
+        f"""
+        <!DOCTYPE html>
+
+        <html>
+
+        <head>
+
+            <style>
+
+                body {{
+                    margin: 0;
+                    background: transparent;
+                    font-family: Arial, sans-serif;
+                }}
+
+                .voice-box {{
+                    width: 100%;
+                    display: flex;
+                    justify-content: center;
+                    margin-top: 10px;
+                }}
+
+                button {{
+                    width: 100%;
+                    height: 44px;
+
+                    border-radius: 24px;
+
+                    border: 1px solid #35dfff;
+
+                    background:
+                        linear-gradient(
+                            90deg,
+                            rgba(0,80,105,.25),
+                            rgba(0,190,230,.12),
+                            rgba(0,80,105,.25)
+                        );
+
+                    color: #dffcff;
+
+                    font-size: 10px;
+                    font-weight: 600;
+
+                    letter-spacing: 3px;
+
+                    cursor: pointer;
+
+                    transition: .25s;
+                }}
+
+                button:hover {{
+                    border-color: #9af7ff;
+
+                    box-shadow:
+                        0 0 20px rgba(0,220,255,.5);
+
+                    background:
+                        rgba(0,130,165,.3);
+                }}
+
+                button:active {{
+                    transform: scale(.98);
+                }}
+
+            </style>
+
+        </head>
+
+        <body>
+
+            <div class="voice-box">
+
+                <button id="jarvisSpeak">
+                    ◈ SPEAK JARVIS
+                </button>
+
+            </div>
+
+
+            <script>
+
+                const text = {js_text};
+
+
+                function speakJarvis() {{
+
+                    if (!("speechSynthesis" in window)) {{
+
+                        alert(
+                            "Browser speech synthesis is not supported."
+                        );
+
+                        return;
+                    }}
+
+
+                    window.speechSynthesis.cancel();
+
+
+                    const utterance =
+                        new SpeechSynthesisUtterance(text);
+
+
+                    /*
+                       JARVIS VOICE SETTINGS
+                    */
+
+                    utterance.rate = 0.88;
+
+                    utterance.pitch = 0.78;
+
+                    utterance.volume = 1.0;
+
+
+                    /*
+                       Find English voice
+                    */
+
+                    const voices =
+                        window.speechSynthesis.getVoices();
+
+
+                    let selectedVoice =
+                        voices.find(
+                            voice =>
+                                voice.lang === "en-US"
+                        );
+
+
+                    if (!selectedVoice) {{
+
+                        selectedVoice =
+                            voices.find(
+                                voice =>
+                                    voice.lang
+                                        .toLowerCase()
+                                        .startsWith("en")
+                            );
+                    }}
+
+
+                    if (selectedVoice) {{
+
+                        utterance.voice =
+                            selectedVoice;
+                    }}
+
+
+                    /*
+                       SPEAK
+                    */
+
+                    window.speechSynthesis.speak(
+                        utterance
+                    );
+
+                }}
+
+
+                document
+                    .getElementById("jarvisSpeak")
+                    .addEventListener(
+                        "click",
+                        speakJarvis
+                    );
+
+
+                /*
+                   Load voices for Chrome / Edge
+                */
+
+                window.speechSynthesis
+                    .getVoices();
+
+            </script>
+
+        </body>
+
+        </html>
+        """,
+        height=65,
+    )
+
+
+# ============================================================
 # TOP BAR
 # ============================================================
 
@@ -570,8 +685,11 @@ st.html(
     <div class="topbar">
 
         <div class="online">
+
             <span class="dot"></span>
+
             SYSTEM ONLINE
+
         </div>
 
         <div>
@@ -609,7 +727,9 @@ st.html(
     <div class="reactor-space">
 
         <div class="reactor">
+
             <div class="core"></div>
+
         </div>
 
     </div>
@@ -650,7 +770,7 @@ ask = st.button(
 
 
 # ============================================================
-# MICROPHONE
+# START LISTENING
 # ============================================================
 
 if ask:
@@ -661,7 +781,7 @@ if ask:
 
 
 # ============================================================
-# SPEECH TO TEXT
+# MICROPHONE
 # ============================================================
 
 if st.session_state.listening:
@@ -675,17 +795,21 @@ if st.session_state.listening:
         key=f"jarvis_mic_{st.session_state.mic_key}",
     )
 
+
+    # ========================================================
+    # SPEECH RECEIVED
+    # ========================================================
+
     if text:
 
-        # Stop listening mode
         st.session_state.listening = False
 
-        # New microphone key
         st.session_state.mic_key += 1
 
-        # ================================================
+
+        # ----------------------------------------------------
         # USER MESSAGE
-        # ================================================
+        # ----------------------------------------------------
 
         st.session_state.messages.append(
             {
@@ -694,9 +818,10 @@ if st.session_state.listening:
             }
         )
 
-        # ================================================
-        # AI
-        # ================================================
+
+        # ----------------------------------------------------
+        # ASK GROQ
+        # ----------------------------------------------------
 
         with st.spinner("JARVIS IS THINKING..."):
 
@@ -713,9 +838,10 @@ if st.session_state.listening:
                     "while processing your request."
                 )
 
-        # ================================================
+
+        # ----------------------------------------------------
         # JARVIS MESSAGE
-        # ================================================
+        # ----------------------------------------------------
 
         st.session_state.messages.append(
             {
@@ -724,15 +850,17 @@ if st.session_state.listening:
             }
         )
 
-        # ================================================
-        # VOICE
-        # ================================================
 
-        speak(answer)
+        # ----------------------------------------------------
+        # SAVE LAST ANSWER
+        # ----------------------------------------------------
 
-        # ================================================
-        # REFRESH UI
-        # ================================================
+        st.session_state.last_answer = answer
+
+
+        # ----------------------------------------------------
+        # REFRESH
+        # ----------------------------------------------------
 
         st.rerun()
 
@@ -746,6 +874,11 @@ for message in st.session_state.messages:
     text = html.escape(
         str(message["text"])
     )
+
+
+    # ========================================================
+    # USER
+    # ========================================================
 
     if message["role"] == "user":
 
@@ -765,6 +898,11 @@ for message in st.session_state.messages:
             """
         )
 
+
+    # ========================================================
+    # JARVIS
+    # ========================================================
+
     else:
 
         st.html(
@@ -781,6 +919,15 @@ for message in st.session_state.messages:
 
             </div>
             """
+        )
+
+
+        # ----------------------------------------------------
+        # VOICE BUTTON
+        # ----------------------------------------------------
+
+        jarvis_voice(
+            message["text"]
         )
 
 
